@@ -65,3 +65,11 @@ test('保护：pinned 的旧事实只报告不失效；低置信（0.6）只进�
   const r4 = await detectConflicts(db, { now, ask: judge('unrelated', 0.9), apply: true });
   assert.equal(r4.decisions[0].action, 'none');
 });
+
+test('keep=A（模型认为该留旧的）→ 只 review，不把旧的失效', async () => {
+  const { db, oldId } = make();
+  const r = await detectConflicts(db, { now, ask: judge('contradict', 0.95, 'A'), apply: true });
+  assert.equal(r.decisions[0].action, 'review');
+  assert.equal(r.applied, 0);
+  assert.equal(db.prepare('SELECT valid_to FROM facts WHERE id=?').get(oldId).valid_to, null);
+});

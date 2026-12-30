@@ -23,7 +23,7 @@ node demo/demo.mjs
 它会跑一遍完整闭环：存 3 条事实 → 召回（返回命中的真实 id）→ 主人说一句「对呀」→ 那条的 confidence 被巩固 → 另一条旧事实衰减到阈值后软退场。
 
 ```bash
-npm test   # 单测 19 条：闭环 / 感受 / 双时态 / 反思回看 / 近期权重 / 去重 / 冲突 / 多跳
+npm test   # 单测 20 条：闭环 / 感受 / 双时态 / 反思回看 / 近期权重 / 去重 / 冲突 / 多跳
 ```
 
 ### 向量 / 混合召回（可选）
@@ -87,8 +87,8 @@ const r = await recall(db, '…', { mode: 'hybrid' });    // 关键词 + 向量�
 
 ## 冲突自动失效 & 图谱多跳（实验阶段，代码已写）
 
-- `src/conflict.mjs`：新事实找候选（关键词重叠 ≥2 或 向量余弦 ≥0.55，top-8）→ 小模型判 `contradict | update | duplicate | unrelated`。
-  置信 ≥0.75 才把旧的写 `valid_to` + `superseded_by`，写 `fact_audit` 和 `edges(supersedes)`；pinned / core / importance≥4 / 规则 / 边界 / 观点 只报告；0.5~0.75 只报告；`rollbackConflict(db, ts)` 可按批次回滚。**默认干跑**。
+- `src/conflict.mjs`：新事实找候选（**关键词重叠 ≥2**，top-8；向量余弦只做排序参考——真库上无关事实的余弦也常 >0.9，不能当门槛）→ 小模型判 `contradict | update | duplicate | unrelated`。
+  **置信 ≥0.75 且模型明确说 keep=B（留新的）才**把旧的写 `valid_to` + `superseded_by`，写 `fact_audit` 和 `edges(supersedes)`；pinned / core / importance≥4 / 规则 / 边界 / 观点 只报告；0.5~0.75 只报告；`rollbackConflict(db, ts)` 可按批次回滚。**默认干跑**。
   `node src/conflict.mjs --db ./mem.db --since-hours 24`（干跑）加 `--apply` 才写。
 - `src/graph.mjs`：`buildSemanticEdges`（向量近邻建边）、`subgraph`（≤2 跳、≤200 节点）、`ppr`（α=0.15）、`multiHopRecall(db, q)` —— 基础召回当种子，PPR 重排取 top-k；非种子命中带 `vianote`（「经 #id（semantic）关联」）。
 - **2026-12-30 真库干跑校准**：① 向量余弦在真实短事实上普遍 >0.9（无关的也高）→ 不能当门槛，候选只认「关键词重叠 ≥2」，余弦只做排序参考（并修掉 NaN）；② judge prompt 收紧：「B 只是补充、可以同时成立」一律 unrelated，只有取代/矛盾才 contradict/update——否则模型会把补充误判成 update；③ 拷贝实库干跑 7 天 208 对，抽前 12 对全是 unrelated（没有误杀）；在副本里伪造「三分糖 → 现在要全糖」→ judge 判 contradict 0.95 → would-supersede。**仍未对实库 --apply**。
@@ -115,7 +115,7 @@ const r = await recall(db, '…', { mode: 'hybrid' });    // 关键词 + 向量�
 
 - [x] 向量 + 关键词混合召回（RRF）——权重还没调
 - [x] `reflect`（从观察里提炼观点）/ `retrospect`（回看一个月前的判断应验了没）
-- [x] 感受层 `feel` / 双时态修订 `revise` / 测试 19 条
+- [x] 感受层 `feel` / 双时态修订 `revise` / 测试 20 条
 - [x] LoCoMo 评测脚本（数据不随仓库分发）
 - [x] 学 dsh-meow-memory：召回分 × 近期权重（高重要/强匹配豁免）+ 已见 id 去重（`src/inject.mjs`）
 - [x] 冲突自动失效基础版（`src/conflict.mjs`，默认干跑；阈值待真库验证）

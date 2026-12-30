@@ -32,7 +32,6 @@ export function findCandidates(db, opts = {}) {
   const topK = opts.topK ?? 8;
   const rows = db.prepare('SELECT id, type, text, importance, tier, pinned, expire_at, created_at, valid_to FROM facts WHERE valid_to IS NULL').all();
   const news = rows.filter((r) => Number(r.created_at || 0) >= since);
-  const olds = rows.filter((r) => Number(r.created_at || 0) < since || Number(r.created_at || 0) < Number(news[0]?.created_at || now));
   let vecs = new Map();
   try { for (const r of db.prepare('SELECT fact_id, vec, dim FROM fact_vec').all()) { const v = decodeVec(r.vec, r.dim); if (v) vecs.set(r.fact_id, v); } } catch {}
 
@@ -41,7 +40,7 @@ export function findCandidates(db, opts = {}) {
     const nk = new Set(keywords(n.text));
     const candidates = [];
     for (const o of rows) {
-      if (o.id === n.id || o.id === n.id) continue;
+      if (o.id === n.id) continue;
       if (Number(o.created_at || 0) >= Number(n.created_at || 0)) continue; // 只跟更早的比
       let overlap = 0; const ok = keywords(o.text); for (const k of ok) if (nk.has(k)) overlap++;
       let cos = null; const nv = vecs.get(n.id), ov = vecs.get(o.id); if (nv && ov) cos = cosine(nv, ov);
@@ -103,6 +102,7 @@ export async function detectConflicts(db, opts = {}) {
     const contradictory = relation === 'contradict' || relation === 'update';
     if (contradictory && confidence >= reviewMin) {
       if (isProtected(oldF)) { d.action = 'report-protected'; }
+      else if (String(verdict.keep || '') !== 'B') { d.action = 'review'; d.reason = (d.reason ? d.reason + '；' : '') + 'keep≠B，不自动动'; } // 只有模型明确说「留新的」才敢把旧的失效
       else if (confidence < minConf) { d.action = 'review'; }
       else { d.action = apply ? 'superseded' : 'would-supersede'; }
     } else if (relation === 'duplicate' && confidence >= minConf) {
