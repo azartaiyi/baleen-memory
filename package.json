@@ -1,0 +1,14 @@
+﻿{
+  "name": "baleen-memory",
+  "version": "0.1.0",
+  "description": "A local, SQLite-backed memory loop for personal AI assistants: recall logging, strong-signal feedback, confidence decay.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "demo": "node demo/demo.mjs",
+    "test": "node --test test/closure.test.mjs test/extended.test.mjs test/combine.test.mjs test/conflict.test.mjs test/multihop.test.mjs"
+  }
+}
